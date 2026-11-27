@@ -35,6 +35,7 @@ devtools_entrypoint("shell") {
     "../..:*",
     "../../testing/*",
     "../devtools_app:*",
+    "../ns_app:*",
     "../js_app:*",
     "../ndb_app:*",
     "../node_app:*",

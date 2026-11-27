@@ -102,6 +102,7 @@ devtools_entrypoint("meta") {
   visibility = [
     "../..:*",
     "../../entrypoints/devtools_app:*",
+    "../../entrypoints/ns_app:*",
     "../../entrypoints/inspector:*",
   ]
 }

@@ -1,0 +1,26 @@
+# Copyright 2026 The NativeScript Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("../../../scripts/build/ninja/devtools_entrypoint.gni")
+import("../visibility.gni")
+
+devtools_entrypoint("entrypoint") {
+  entrypoint = "ns_app.ts"
+
+  ts_deps = [
+    "../../core/root:bundle",
+    "../../entrypoints/inspector_main:meta",
+    "../../panels/angular_devtools:meta",
+    "../../panels/elements:meta",
+    "../../panels/network:meta",
+    "../../panels/timeline:meta",
+    "../../ui/legacy:bundle",
+    "../main:bundle",
+    "../shell",
+  ]
+
+  visibility = [ "../../:*" ]
+
+  visibility += devtools_entrypoints_visibility
+}
