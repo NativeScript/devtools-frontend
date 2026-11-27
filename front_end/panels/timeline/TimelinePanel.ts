@@ -2077,7 +2077,11 @@ export class TimelinePanel extends TimelinePanelBase implements Client, Timeline
       return;
     }
 
-    this.recordReloadAction.setEnabled(this.#isNode ? false : this.state === State.IDLE);
+    // Record-and-reload navigates the inspected page, so it needs a page with a main frame; a
+    // NativeScript app exposes a page target without one.
+    const canNavigate = Boolean(
+        SDK.TargetManager.TargetManager.instance().primaryPageTarget()?.model(SDK.ResourceTreeModel.ResourceTreeModel)?.mainFrame);
+    this.recordReloadAction.setEnabled(this.#isNode || !canNavigate ? false : this.state === State.IDLE);
     this.homeButton?.setEnabled(this.state === State.IDLE && this.#hasActiveTrace());
   }
 
@@ -2092,7 +2096,7 @@ export class TimelinePanel extends TimelinePanelBase implements Client, Timeline
   }
 
   recordReload(): void {
-    if (this.state !== State.IDLE) {
+    if (this.state !== State.IDLE || !this.recordReloadAction.enabled()) {
       return;
     }
     this.recordingPageReload = true;
