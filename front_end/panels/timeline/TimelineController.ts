@@ -404,7 +404,11 @@ export class TimelineController implements Tracing.TracingManager.TracingManager
     PanelCommon.ExtensionServer.ExtensionServer.instance().profilingStopped();
 
     this.client.processingStarted();
-    const metadata = await RecordingMetadata.forTrace({
+    // Backends without a tracing agent (e.g. a NativeScript app behind its DevTools proxy) answer a
+    // recording with just a V8 CPU profile, which only renders when loaded as one.
+    const isCpuProfileOnly = this.#collectedEvents.length > 0 &&
+        this.#collectedEvents.every(event => Trace.Types.Events.isSyntheticCpuProfile(event));
+    const metadata = isCpuProfileOnly ? RecordingMetadata.forCPUProfile() : await RecordingMetadata.forTrace({
       recordingStartTime: this.#recordingStartTime ?? undefined,
       cruxFieldData: this.#fieldData ?? undefined,
     });
