@@ -733,15 +733,20 @@ export class ScreencastView extends UI.Widget.Widget implements SDK.OverlayModel
   }
 
   highlightInOverlay(data: SDK.OverlayModel.HighlightData, config: Protocol.Overlay.HighlightConfig|null): void {
-    void this.updateHighlightInOverlayAndRepaint(data, config);
-    if (this.#mirrorsOverlayOnDevice() && this.overlayModel) {
-      this.overlayModel.defaultHighlighter().highlightInOverlay(data, config ?? {});
+    if (!this.#mirrorsOverlayOnDevice() || !this.overlayModel) {
+      void this.updateHighlightInOverlayAndRepaint(data, config);
+      return;
     }
+    // The device draws the bands and they arrive in the frames; here only the element title.
+    const titleOnly = config &&
+        {...config, contentColor: undefined, paddingColor: undefined, borderColor: undefined, marginColor: undefined};
+    void this.updateHighlightInOverlayAndRepaint(data, titleOnly);
+    this.overlayModel.defaultHighlighter().highlightInOverlay(data, config ?? {});
   }
 
   /**
-   * Apps (targets without a navigable main frame) also show highlights and inspect mode on the
-   * device itself; their screencast frames exclude that overlay, so it isn't drawn twice here.
+   * Apps (targets without a navigable main frame) show highlights and inspect mode on the device
+   * itself, and their screencast frames are captures of that device screen.
    */
   #mirrorsOverlayOnDevice(): boolean {
     return !this.resourceTreeModel?.mainFrame;
