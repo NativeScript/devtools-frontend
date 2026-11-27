@@ -734,6 +734,17 @@ export class ScreencastView extends UI.Widget.Widget implements SDK.OverlayModel
 
   highlightInOverlay(data: SDK.OverlayModel.HighlightData, config: Protocol.Overlay.HighlightConfig|null): void {
     void this.updateHighlightInOverlayAndRepaint(data, config);
+    if (this.#mirrorsOverlayOnDevice() && this.overlayModel) {
+      this.overlayModel.defaultHighlighter().highlightInOverlay(data, config ?? {});
+    }
+  }
+
+  /**
+   * Apps (targets without a navigable main frame) also show highlights and inspect mode on the
+   * device itself; their screencast frames exclude that overlay, so it isn't drawn twice here.
+   */
+  #mirrorsOverlayOnDevice(): boolean {
+    return !this.resourceTreeModel?.mainFrame;
   }
 
   private async updateHighlightInOverlayAndRepaint(
@@ -833,6 +844,9 @@ export class ScreencastView extends UI.Widget.Widget implements SDK.OverlayModel
 
   setInspectMode(mode: Protocol.Overlay.InspectMode, config: Protocol.Overlay.HighlightConfig): Promise<void> {
     this.inspectModeConfig = mode !== Protocol.Overlay.InspectMode.None ? config : null;
+    if (this.#mirrorsOverlayOnDevice() && this.overlayModel) {
+      return this.overlayModel.defaultHighlighter().setInspectMode(mode, config);
+    }
     return Promise.resolve();
   }
 

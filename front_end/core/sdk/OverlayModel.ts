@@ -324,6 +324,11 @@ export class OverlayModel extends SDKModel<EventTypes> implements ProtocolProxyA
     this.#highlighter = highlighter || this.#defaultHighlighter;
   }
 
+  /** Highlights through the backend's Overlay domain, whatever highlighter is installed. */
+  defaultHighlighter(): Highlighter {
+    return this.#defaultHighlighter;
+  }
+
   async setInspectMode(mode: Protocol.Overlay.InspectMode, showDetailedTooltip: boolean|undefined = true):
       Promise<void> {
     await this.#domModel.requestDocument();
