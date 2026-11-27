@@ -12,6 +12,7 @@ import '../../panels/network/network-meta.js';
 import '../../panels/timeline/timeline-meta.js';
 import '../../panels/angular_devtools/angular_devtools-meta.js';
 import '../inspector_main/inspector_main-meta.js';
+import '../../panels/screencast/screencast-meta.js';
 
 import * as Root from '../../core/root/root.js';
 import * as UI from '../../ui/legacy/legacy.js';

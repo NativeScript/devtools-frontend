@@ -15,6 +15,7 @@ devtools_entrypoint("entrypoint") {
     "../../panels/elements:meta",
     "../../panels/mobile_throttling:meta",
     "../../panels/network:meta",
+    "../../panels/screencast:meta",
     "../../panels/timeline:meta",
     "../../ui/legacy:bundle",
     "../main:bundle",

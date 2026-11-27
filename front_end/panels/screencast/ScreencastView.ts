@@ -73,6 +73,8 @@ export interface CanvasRenderingInput {
 }
 
 export interface ViewInput extends CanvasRenderingInput {
+  /** False for targets without a navigable main frame (e.g. NativeScript apps). */
+  showNavigation: boolean;
   navigationUrl: string;
   canGoBack: boolean;
   canGoForward: boolean;
@@ -116,6 +118,7 @@ export const DEFAULT_VIEW = (input: ViewInput, output: ViewOutput, target: HTMLE
   // clang-format off
   render(html`
     <style>${screencastViewStyles}</style>
+    ${input.showNavigation ? html`
     <div class="screencast-navigation">
       <devtools-button class="navigation"
         .data=${{
@@ -181,6 +184,7 @@ export const DEFAULT_VIEW = (input: ViewInput, output: ViewOutput, target: HTMLE
         @click=${() => input.onToggleTouch(true)}></devtools-button>
       <div class="progress" style=${styleMap({width: `${(input.progressPercent ?? 0) * 100}%`})}></div>
     </div>
+    ` : nothing}
     <div
       class=${classMap({
         'screencast-viewport': true,
@@ -463,6 +467,7 @@ export class ScreencastView extends UI.Widget.Widget implements SDK.OverlayModel
 
   override performUpdate(): void {
     const input: ViewInput = {
+      showNavigation: Boolean(this.resourceTreeModel?.mainFrame),
       navigationUrl: this.#navigationUrlText,
       canGoBack: this.#canGoBack,
       canGoForward: this.#canGoForward,
