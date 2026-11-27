@@ -13,6 +13,7 @@ devtools_entrypoint("entrypoint") {
     "../../entrypoints/inspector_main:meta",
     "../../panels/angular_devtools:meta",
     "../../panels/elements:meta",
+    "../../panels/mobile_throttling:meta",
     "../../panels/network:meta",
     "../../panels/timeline:meta",
     "../../ui/legacy:bundle",
