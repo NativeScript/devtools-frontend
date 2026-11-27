@@ -21,7 +21,6 @@ import * as Main from '../main/main.js';
 // Google account.
 for (const viewId of [
        'freestyler',
-       'linear-memory-inspector',
        'rendering',
        'network.blocked-urls',
        'network.config',
