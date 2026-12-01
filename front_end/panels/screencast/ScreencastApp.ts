@@ -74,6 +74,11 @@ export class ScreencastApp implements UI.App.App,
     this.screenCaptureModel = screenCaptureModel;
     this.toggleButton.setEnabled(true);
     this.screencastView = new ScreencastView(screenCaptureModel);
+    this.screencastView.onUnsupported = () => {
+      if (this.screenCaptureModel === screenCaptureModel) {
+        this.modelRemoved(screenCaptureModel);
+      }
+    };
     if (this.rootSplitWidget) {
       this.rootSplitWidget.setMainWidget(this.screencastView);
     }

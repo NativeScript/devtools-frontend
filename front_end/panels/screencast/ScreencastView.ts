@@ -408,6 +408,8 @@ export class ScreencastView extends UI.Widget.Widget implements SDK.OverlayModel
   private historyIndex?: number;
   private historyEntries?: Protocol.Page.NavigationEntry[];
   private isCasting = false;
+  /** The target answered `Page.startScreencast` with an error. */
+  onUnsupported?: () => void;
   private screencastOperationId?: number;
 
   #navigationUrlText = '';
@@ -540,7 +542,7 @@ export class ScreencastView extends UI.Widget.Widget implements SDK.OverlayModel
     this.screencastOperationId = await this.screenCaptureModel.startScreencast(
         Protocol.Page.StartScreencastRequestFormat.Jpeg, 80, Math.floor(Math.min(maxImageDimension, dimensions.width)),
         Math.floor(Math.min(maxImageDimension, dimensions.height)), undefined, this.screencastFrame.bind(this),
-        this.screencastVisibilityChanged.bind(this));
+        this.screencastVisibilityChanged.bind(this), () => this.onUnsupported?.());
     if (this.overlayModel) {
       this.overlayModel.setHighlighter(this);
     }

@@ -70,7 +70,7 @@ export class ScreenCaptureModel extends SDKModel<void> implements ProtocolProxyA
   async startScreencast(
       format: Protocol.Page.StartScreencastRequestFormat, quality: number, maxWidth: number|undefined,
       maxHeight: number|undefined, everyNthFrame: number|undefined, onFrame: ScreencastFrameCallback,
-      onVisibilityChanged: ScreencastVisibilityChangedCallback): Promise<number> {
+      onVisibilityChanged: ScreencastVisibilityChangedCallback, onUnsupported?: () => void): Promise<number> {
     const currentRequest = this.#screencastOperations.at(-1);
     if (currentRequest) {
       // If there already is a screencast operation in progress, we need to stop it now and handle the
@@ -93,7 +93,11 @@ export class ScreenCaptureModel extends SDKModel<void> implements ProtocolProxyA
       },
     };
     this.#screencastOperations.push(operation);
-    void this.#agent.invoke_startScreencast({format, quality, maxWidth, maxHeight, everyNthFrame});
+    void this.#agent.invoke_startScreencast({format, quality, maxWidth, maxHeight, everyNthFrame}).then(response => {
+      if (response?.getError()) {
+        onUnsupported?.();
+      }
+    });
 
     return operation.id;
   }
