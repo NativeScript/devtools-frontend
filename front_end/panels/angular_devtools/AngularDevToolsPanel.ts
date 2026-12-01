@@ -9,14 +9,22 @@ import * as UI from '../../ui/legacy/legacy.js';
 
 /** Served by the NativeScript DevTools shell next to this frontend. */
 const UI_URL = '/angular-devtools/index.html';
+/** The app-side backend, served next to the UI and run in Angular apps that don't import it. */
+const BACKEND_URL = '/angular-devtools/ns-backend.js';
 /** Installed by the CDP host; the app-side backend sends `{topic, args}` JSON through it. */
 const SEND_BINDING = '__nsNgDevtoolsSend';
 /** Defined by the app-side backend; receives `{topic, args}` JSON. */
 const RECEIVE_FUNCTION = '__nsNgDevtoolsReceive';
+/** An Angular app in dev mode whose `@nativescript/core` gives the backend a root view. */
+const CAN_INJECT_EXPRESSION =
+    `typeof globalThis.ng?.getComponent === 'function' && typeof globalThis.__inspector?.getRootView === 'function'`;
 const UI_SOURCE = 'ng-devtools-ui';
 const HOST_SOURCE = 'ns-devtools-host';
 const BACKEND_WAIT_MS = 5000;
+/** Angular may bootstrap long after the app starts, e.g. when it starts paused. */
+const LATE_BACKEND_WAIT_MS = 60_000;
 const BACKEND_POLL_MS = 250;
+const LATE_BACKEND_POLL_MS = 1000;
 
 interface UiMessage {
   source?: string;
@@ -34,6 +42,7 @@ export class AngularDevToolsPanel extends UI.Panel.Panel implements SDK.TargetMa
   readonly #iframe: HTMLIFrameElement;
   #target: SDK.Target.Target|null = null;
   #attachGeneration = 0;
+  #loadCount = 0;
 
   constructor() {
     super('angular-devtools');
@@ -69,21 +78,54 @@ export class AngularDevToolsPanel extends UI.Panel.Panel implements SDK.TargetMa
 
     // The UI stops polling for Angular after ~10s, so it is (re)loaded only once the backend of
     // this process is up, or the wait has run out (e.g. not an Angular app).
-    const deadline = Date.now() + BACKEND_WAIT_MS;
-    while (generation === this.#attachGeneration && Date.now() < deadline && !(await this.#backendReady(target))) {
-      await new Promise(resolve => setTimeout(resolve, BACKEND_POLL_MS));
-    }
-    if (generation === this.#attachGeneration) {
-      this.#iframe.src = `${UI_URL}?t=${generation}`;
+    const ready = await this.#waitForBackend(target, generation, BACKEND_WAIT_MS, BACKEND_POLL_MS);
+    this.#loadUi(generation);
+    if (!ready && await this.#waitForBackend(target, generation, LATE_BACKEND_WAIT_MS, LATE_BACKEND_POLL_MS)) {
+      this.#loadUi(generation);
     }
   }
 
-  async #backendReady(target: SDK.Target.Target): Promise<boolean> {
-    const response = await target.runtimeAgent().invoke_evaluate({
-      expression: `typeof globalThis.${RECEIVE_FUNCTION} === 'function'`,
-      returnByValue: true,
+  #loadUi(generation: number): void {
+    if (generation === this.#attachGeneration) {
+      this.#iframe.src = `${UI_URL}?t=${generation}-${++this.#loadCount}`;
+    }
+  }
+
+  async #waitForBackend(target: SDK.Target.Target, generation: number, timeoutMs: number, pollMs: number):
+      Promise<boolean> {
+    const deadline = Date.now() + timeoutMs;
+    let injected = false;
+    while (generation === this.#attachGeneration && Date.now() < deadline) {
+      if (await this.#evaluatesToTrue(target, `typeof globalThis.${RECEIVE_FUNCTION} === 'function'`)) {
+        return true;
+      }
+      if (!injected && await this.#evaluatesToTrue(target, CAN_INJECT_EXPRESSION)) {
+        injected = true;
+        await this.#injectBackend(target);
+        continue;
+      }
+      await new Promise(resolve => setTimeout(resolve, pollMs));
+    }
+    return false;
+  }
+
+  async #injectBackend(target: SDK.Target.Target): Promise<void> {
+    const response = await fetch(BACKEND_URL);
+    if (!response.ok) {
+      console.error(`[angular-devtools] no backend to inject: ${response.status}`);
+      return;
+    }
+    const result = await target.runtimeAgent().invoke_evaluate({
+      expression: `${await response.text()}\n//# sourceURL=ns-angular-devtools-backend.js`,
       silent: true,
     });
+    if (result.exceptionDetails) {
+      console.error('[angular-devtools] backend injection failed', result.exceptionDetails);
+    }
+  }
+
+  async #evaluatesToTrue(target: SDK.Target.Target, expression: string): Promise<boolean> {
+    const response = await target.runtimeAgent().invoke_evaluate({expression, returnByValue: true, silent: true});
     return response.result?.value === true;
   }
 
