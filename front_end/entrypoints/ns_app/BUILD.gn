@@ -9,9 +9,12 @@ devtools_entrypoint("entrypoint") {
   entrypoint = "ns_app.ts"
 
   ts_deps = [
+    "../../core/common:bundle",
     "../../core/root:bundle",
+    "../../core/sdk:bundle",
     "../../entrypoints/inspector_main:meta",
     "../../panels/angular_devtools:meta",
+    "../../panels/application:meta",
     "../../panels/elements:meta",
     "../../panels/mobile_throttling:meta",
     "../../panels/native_leaks:meta",

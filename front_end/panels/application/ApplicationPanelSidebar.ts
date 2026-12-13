@@ -350,6 +350,7 @@ export class ApplicationPanelSidebar extends UI.Widget.VBox implements SDK.Targe
   // Holds main frame target.
   private target?: SDK.Target.Target;
   private previousHoveredElement?: FrameTreeElement;
+  private readonly localStorageOnly: boolean;
 
   constructor(panel: ResourcesPanel) {
     super();
@@ -519,9 +520,22 @@ export class ApplicationPanelSidebar extends UI.Widget.VBox implements SDK.Targe
         SDK.ResourceTreeModel.ResourceTreeModel, SDK.ResourceTreeModel.Events.FrameNavigated, this.frameNavigated, this,
         {scoped: true});
 
+    // A NativeScript app has no web storage of its own: its key-value settings are served as the
+    // one local storage area, and everything else here needs a browser page.
+    const localStorageOnly = Root.Runtime.getPathName().includes('ns_app');
+    this.localStorageOnly = localStorageOnly;
+    if (localStorageOnly) {
+      for (const section of [this.applicationTreeElement, backgroundServiceTreeElement, resourcesTreeElement]) {
+        section.hidden = true;
+      }
+      for (const child of storageTreeElement.children()) {
+        child.hidden = child !== this.localStorageListTreeElement;
+      }
+    }
+
     const selection = this.panel.lastSelectedItemPath();
     if (!selection.length) {
-      manifestTreeElement.select();
+      (localStorageOnly ? this.localStorageListTreeElement : manifestTreeElement).select();
     }
 
     SDK.TargetManager.TargetManager.instance().observeModels(
@@ -781,6 +795,12 @@ export class ApplicationPanelSidebar extends UI.Widget.VBox implements SDK.Targe
     this.domStorageTreeElements.set(domStorage, domStorageTreeElement);
     if (domStorage.isLocalStorage) {
       this.localStorageListTreeElement.appendChild(domStorageTreeElement, comparator);
+      if (this.localStorageOnly) {
+        this.localStorageListTreeElement.expand();
+        if (this.localStorageListTreeElement.selected) {
+          domStorageTreeElement.select();
+        }
+      }
     } else {
       this.sessionStorageListTreeElement.appendChild(domStorageTreeElement, comparator);
     }
