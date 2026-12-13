@@ -22,6 +22,7 @@ devtools_entrypoint("entrypoint") {
     "../../panels/native_leaks:meta",
     "../../panels/network:meta",
     "../../panels/screencast:meta",
+    "../../panels/sources:bundle",
     "../../panels/timeline:meta",
     "../../ui/legacy:bundle",
     "../main:bundle",

@@ -21,6 +21,7 @@ import * as i18n from '../../core/i18n/i18n.js';
 import type * as ProtocolClient from '../../core/protocol_client/protocol_client.js';
 import * as Root from '../../core/root/root.js';
 import * as SDK from '../../core/sdk/sdk.js';
+import type * as Sources from '../../panels/sources/sources.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Main from '../main/main.js';
 
@@ -94,6 +95,24 @@ Common.Runnable.registerEarlyInitializationRunnable(() => ({
     });
   },
 }));
+
+// Browser entrypoints get the Page navigator from browser_debugger, which needs a main frame; this
+// one lists the app's scripts and, while native debugging is on, its native sources.
+UI.ViewManager.registerViewExtension({
+  location: UI.ViewManager.ViewLocationValues.NAVIGATOR_VIEW,
+  id: 'navigator-network',
+  title: i18n.i18n.lockedLazyString('Page'),
+  commandPrompt: i18n.i18n.lockedLazyString('Show Page'),
+  order: 2,
+  persistence: UI.ViewManager.ViewPersistence.PERMANENT,
+  async loadView(universe) {
+    const SourcesModule: typeof Sources = await import('../../panels/sources/sources.js');
+    return SourcesModule.SourcesNavigator.NetworkNavigatorView.instance({
+      forceNew: null,
+      networkProjectManager: universe.networkProjectManager,
+    });
+  },
+});
 
 // @ts-expect-error Exposed for legacy layout tests
 self.runtime = Root.Runtime.Runtime.instance({forceNew: true});
