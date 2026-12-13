@@ -11,6 +11,7 @@ import '../../panels/mobile_throttling/mobile_throttling-meta.js';
 import '../../panels/network/network-meta.js';
 import '../../panels/timeline/timeline-meta.js';
 import '../../panels/angular_devtools/angular_devtools-meta.js';
+import '../../panels/native_leaks/native_leaks-meta.js';
 import '../inspector_main/inspector_main-meta.js';
 import '../../panels/screencast/screencast-meta.js';
 

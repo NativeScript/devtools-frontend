@@ -14,6 +14,7 @@ devtools_entrypoint("entrypoint") {
     "../../panels/angular_devtools:meta",
     "../../panels/elements:meta",
     "../../panels/mobile_throttling:meta",
+    "../../panels/native_leaks:meta",
     "../../panels/network:meta",
     "../../panels/screencast:meta",
     "../../panels/timeline:meta",

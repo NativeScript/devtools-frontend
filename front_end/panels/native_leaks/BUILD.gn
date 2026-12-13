@@ -1,0 +1,41 @@
+# Copyright 2026 The NativeScript Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("../../../scripts/build/ninja/devtools_entrypoint.gni")
+import("../../../scripts/build/ninja/devtools_module.gni")
+import("../visibility.gni")
+
+devtools_ui_module("native_leaks") {
+  sources = [ "NativeLeaksPanel.ts" ]
+
+  ts_deps = [
+    "../../core/sdk:bundle",
+    "../../ui/legacy:bundle",
+  ]
+}
+
+devtools_entrypoint("bundle") {
+  entrypoint = "native_leaks.ts"
+
+  ts_deps = [ ":native_leaks" ]
+
+  visibility = [
+    ":*",
+    "../../entrypoints/*",
+  ]
+
+  visibility += devtools_panels_visibility
+}
+
+devtools_entrypoint("meta") {
+  entrypoint = "native_leaks-meta.ts"
+
+  ts_deps = [
+    ":bundle",
+    "../../core/i18n:bundle",
+    "../../ui/legacy:bundle",
+  ]
+
+  visibility = [ "../../entrypoints/*" ]
+}
