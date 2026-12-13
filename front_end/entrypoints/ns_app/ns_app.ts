@@ -17,6 +17,8 @@ import '../inspector_main/inspector_main-meta.js';
 import '../../panels/screencast/screencast-meta.js';
 
 import * as Common from '../../core/common/common.js';
+import * as i18n from '../../core/i18n/i18n.js';
+import type * as ProtocolClient from '../../core/protocol_client/protocol_client.js';
 import * as Root from '../../core/root/root.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as UI from '../../ui/legacy/legacy.js';
@@ -49,6 +51,46 @@ Common.Runnable.registerEarlyInitializationRunnable(() => ({
         }
       },
       modelRemoved: () => {},
+    });
+  },
+}));
+
+// Attaching a native debugger stops the app briefly and locks out Xcode and Android Studio, so it
+// is off until asked for. The proxy serves the debugger as an extra target next to the app.
+Common.Settings.registerSettingExtension({
+  category: Common.Settings.SettingCategory.SOURCES,
+  storageType: Common.Settings.SettingStorageType.SYNCED,
+  title: i18n.i18n.lockedLazyString('Native debugging (Java, Kotlin, Swift, Objective-C)'),
+  settingName: 'ns-native-debugging',
+  settingType: Common.Settings.SettingType.BOOLEAN,
+  defaultValue: false,
+  options: [
+    {value: true, title: i18n.i18n.lockedLazyString('Enable native debugging')},
+    {value: false, title: i18n.i18n.lockedLazyString('Disable native debugging')},
+  ],
+});
+
+Common.Runnable.registerEarlyInitializationRunnable(() => ({
+  run: async () => {
+    const setting = Common.Settings.Settings.instance().moduleSetting<boolean>('ns-native-debugging');
+    const send = (target: SDK.Target.Target, enabled: boolean): void => {
+      void target.router()?.connection.send(
+          'NativeScript.setNativeDebugging' as ProtocolClient.CDPConnection.Command, {enabled} as never, undefined);
+    };
+    SDK.TargetManager.TargetManager.instance().observeTargets({
+      targetAdded: (target: SDK.Target.Target) => {
+        // The proxy starts with native debugging off, so only an enabled setting needs sending.
+        if (target.type() === SDK.Target.Type.TAB && setting.get()) {
+          send(target, true);
+        }
+      },
+      targetRemoved: () => {},
+    });
+    setting.addChangeListener(() => {
+      const root = SDK.TargetManager.TargetManager.instance().rootTarget();
+      if (root?.type() === SDK.Target.Type.TAB) {
+        send(root, setting.get());
+      }
     });
   },
 }));

@@ -10,6 +10,8 @@ devtools_entrypoint("entrypoint") {
 
   ts_deps = [
     "../../core/common:bundle",
+    "../../core/i18n:bundle",
+    "../../core/protocol_client:bundle",
     "../../core/root:bundle",
     "../../core/sdk:bundle",
     "../../entrypoints/inspector_main:meta",
