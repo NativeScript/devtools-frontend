@@ -62,10 +62,10 @@
       proxiedApi = real;
       debugApiProxy = new Proxy(real, {
         get(target, key) {
-          if (key === "getComponentForest") {
+          const value = Reflect.get(target, key);
+          if (key === "getComponentForest" && typeof value !== "function") {
             return getComponentForest;
           }
-          const value = Reflect.get(target, key);
           if (typeof value !== "function" || UNSCOPED_APIS.has(key)) {
             return value;
           }
@@ -226,7 +226,9 @@
         "applyChanges",
         "enableProfiling",
         "\u0275setProfiler",
-        "\u0275navigateByUrl"
+        "\u0275navigateByUrl",
+        // An app's own (@nativescript/angular in dev mode) provides its own DOM stand-ins.
+        "getComponentForest"
       ]);
       scopedFunctions = /* @__PURE__ */ new WeakMap();
     }

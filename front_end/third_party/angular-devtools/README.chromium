@@ -2,7 +2,7 @@ Name: Angular DevTools for NativeScript
 Short Name: angular-devtools
 URL: https://github.com/angular/angular/tree/main/devtools
 Version: 0
-Revision: ef79263e71fa8cfc19854084bd59c8947f7a3b41
+Revision: 9e9d8bdb4c21b034544149364d36485a253828d8
 Update Mechanism: Manual
 License: MIT
 License File: LICENSE
