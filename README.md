@@ -1,4 +1,47 @@
-# Chrome DevTools frontend
+# NativeScript DevTools frontend
+
+This is the NativeScript fork of the Chrome DevTools frontend, used by
+[NativeScript DevTools](https://github.com/NativeScript/devtools). It adds an `ns_app` entrypoint
+(`ns_app.html`) with panels for NativeScript apps, next to the stock entrypoints.
+
+### What the fork changes
+
+- NativeScript code lives in its own directories: `front_end/entrypoints/ns_app`,
+  `front_end/panels/angular_devtools`, `front_end/panels/native_leaks`, and the prebuilt
+  Angular DevTools in `front_end/third_party/angular-devtools` (see its `README.chromium`).
+  New files there carry `Copyright 2026 The NativeScript Authors`.
+- Edits to upstream files are kept small, and the generic ones are worth sending upstream:
+  every one of them is a potential conflict at the next sync.
+- Each change lands as one squashed commit on `main`.
+
+### Syncing with upstream
+
+`main` follows a Chromium release branch, `chromium/<n>`, matching the Chromium of the Electron
+that NativeScript DevTools ships, not upstream `main`. To move to a new branch:
+
+1. On a `repo-sync` branch, `git merge chromedevtools/chromium/<n>` (with `chromedevtools` the
+   upstream remote) and resolve the conflicts.
+2. Build (see below), then open NativeScript DevTools against an iOS and an Android app.
+3. Merge the pull request with a merge commit, never squashed, so `main` keeps upstream's
+   history and later merges stay small.
+4. Tag the merge commit `sync-chromium-<n>`. `git tag --merged main 'sync-chromium-*'` shows the
+   branches synced so far.
+
+### Building and releasing
+
+Builds need a gclient checkout with [depot_tools](https://commondatastorage.googleapis.com/chrome-infra-docs/flat/depot_tools/docs/html/depot_tools_tutorial.html) on `PATH`:
+
+```sh
+gn gen out/Release --args='is_official_build=true'
+autoninja -C out/Release   # output: out/Release/gen/front_end
+```
+
+Pushing a `release-<n>.<build>` tag (for example `release-8078.1`) runs
+`.github/workflows/ns-release.yml`, which makes that build and attaches it to a GitHub
+release as `devtools-frontend.tar.gz`, with its SHA-256 and a `BUILD_INFO` naming the commit.
+NativeScript DevTools pins a release by tag and checksum.
+
+## Chrome DevTools frontend
 
 <!-- [START badges] -->
 

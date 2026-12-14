@@ -1,0 +1,62 @@
+name: NativeScript release
+
+on:
+  push:
+    tags:
+      - 'release-*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout depot_tools
+        run: git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git
+      - name: Add depot_tools to path
+        run: echo "$(realpath depot_tools)" >> "$GITHUB_PATH"
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          # devtools_paths.py recognizes a standalone checkout by its parent directory's name.
+          path: devtools/devtools-frontend
+      - name: Create gclient config
+        run: gclient config --unmanaged https://chromium.googlesource.com/devtools/devtools-frontend
+        working-directory: devtools
+      - name: Sync dependencies
+        run: gclient sync
+        working-directory: devtools/devtools-frontend
+      - name: Generate build files
+        run: gn gen out/Release --args='is_official_build=true'
+        working-directory: devtools/devtools-frontend
+      - name: Build
+        run: autoninja -C out/Release
+        working-directory: devtools/devtools-frontend
+      - name: Package
+        working-directory: devtools/devtools-frontend
+        run: |
+          set -euo pipefail
+          {
+            echo "Tag: ${GITHUB_REF_NAME}"
+            echo "Git revision: ${GITHUB_SHA}"
+            echo "Repository: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+            echo "GN args: is_official_build=true"
+          } > out/Release/gen/front_end/BUILD_INFO
+          # Only what a Chrome build ships: the GRD file list, which includes the NativeScript panels.
+          python3 -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))))' out/Release/gen/expected_grd_files.json > "$RUNNER_TEMP/files.txt"
+          echo front_end/BUILD_INFO >> "$RUNNER_TEMP/files.txt"
+          tar -czf "$RUNNER_TEMP/devtools-frontend.tar.gz" -C out/Release/gen -T "$RUNNER_TEMP/files.txt"
+          cp out/Release/gen/front_end/BUILD_INFO "$RUNNER_TEMP/BUILD_INFO"
+          (cd "$RUNNER_TEMP" && sha256sum devtools-frontend.tar.gz > devtools-frontend.tar.gz.sha256)
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: devtools/devtools-frontend
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "$RUNNER_TEMP/devtools-frontend.tar.gz" \
+            "$RUNNER_TEMP/devtools-frontend.tar.gz.sha256" \
+            "$RUNNER_TEMP/BUILD_INFO" \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Official build of ${GITHUB_SHA}. See BUILD_INFO."
