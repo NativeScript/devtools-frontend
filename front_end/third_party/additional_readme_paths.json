@@ -1,5 +1,6 @@
 [
   "acorn",
+  "angular-devtools",
   "codemirror",
   "codemirror.next",
   "chromium",

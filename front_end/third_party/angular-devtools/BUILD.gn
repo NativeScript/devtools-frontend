@@ -1,0 +1,31 @@
+# Copyright 2026 The NativeScript Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("../../../scripts/build/ninja/copy.gni")
+
+# The prebuilt Angular DevTools UI, and `package/ns-backend.js`, the app-side backend the
+# Angular DevTools panel injects. See README.chromium to update.
+copy_to_gen_with_grd("angular-devtools") {
+  sources = [
+    "package/assets/angie/angie-coding-01.svg",
+    "package/assets/angie/angie-error.svg",
+    "package/assets/angie/angie-magnifying-glass.svg",
+    "package/assets/angie/angie-orthos-back.svg",
+    "package/assets/angie/angie-question.svg",
+    "package/assets/angie/angie-sad.svg",
+    "package/assets/angie/angie-teaching.svg",
+    "package/assets/sprite.svg",
+    "package/bundle/main.js",
+    "package/index.html",
+    "package/ns-backend.js",
+    "package/styles.css",
+    "package/styles/chrome.css",
+    "package/styles/firefox.css",
+    "package/third_party/fonts.google.com/material-symbols-outlined/LICENSE",
+    "package/third_party/fonts.google.com/material-symbols-outlined/material-symbols-outlined.woff2",
+    "package/third_party/fonts.google.com/material-symbols-outlined/outlined.css",
+  ]
+
+  visibility = [ "../../*" ]
+}

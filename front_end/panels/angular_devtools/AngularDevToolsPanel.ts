@@ -7,17 +7,17 @@ import * as SDK from '../../core/sdk/sdk.js';
 import type * as Protocol from '../../generated/protocol.js';
 import * as UI from '../../ui/legacy/legacy.js';
 
-/** Served by the NativeScript DevTools shell next to this frontend. */
-const UI_URL = '/angular-devtools/index.html';
-/** The app-side backend, served next to the UI and run in Angular apps that don't import it. */
-const BACKEND_URL = '/angular-devtools/ns-backend.js';
+/** The prebuilt Angular DevTools UI in third_party, served with this frontend. */
+const UI_URL = new URL('../../third_party/angular-devtools/package/index.html', import.meta.url).href;
+/** The app-side backend, injected into Angular apps that don't import it. */
+const BACKEND_URL = new URL('../../third_party/angular-devtools/package/ns-backend.js', import.meta.url).href;
 /** Installed by the CDP host; the app-side backend sends `{topic, args}` JSON through it. */
 const SEND_BINDING = '__nsNgDevtoolsSend';
 /** Defined by the app-side backend; receives `{topic, args}` JSON. */
 const RECEIVE_FUNCTION = '__nsNgDevtoolsReceive';
-/** An Angular app in dev mode whose `@nativescript/core` gives the backend a root view. */
+/** An Angular app in dev mode on a `@nativescript/core` that publishes `nscore`. */
 const CAN_INJECT_EXPRESSION =
-    `typeof globalThis.ng?.getComponent === 'function' && typeof globalThis.__inspector?.getRootView === 'function'`;
+    `typeof globalThis.ng?.getComponent === 'function' && typeof globalThis.nscore?.getWindows === 'function'`;
 const UI_SOURCE = 'ng-devtools-ui';
 const HOST_SOURCE = 'ns-devtools-host';
 const BACKEND_WAIT_MS = 5000;
