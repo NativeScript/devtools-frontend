@@ -1,0 +1,15 @@
+diff --git a/devtools/projects/ng-devtools-backend/src/lib/directive-forest/index.ts b/devtools/projects/ng-devtools-backend/src/lib/directive-forest/index.ts
+index 4988a5787b..50f9311d11 100644
+--- a/devtools/projects/ng-devtools-backend/src/lib/directive-forest/index.ts
++++ b/devtools/projects/ng-devtools-backend/src/lib/directive-forest/index.ts
+@@ -38,7 +38,9 @@ export function buildDirectiveForest(): ComponentTreeNode[] {
+       const node = frontier.pop()!;
+       const rawNode = node as any;
+       node.tagName ??= rawNode.element ?? rawNode.nativeElement?.nodeName.toLowerCase() ?? '';
+-      node.component!.isElement ??= false;
++      if (node.component) {
++        node.component.isElement ??= false;
++      }
+       for (const child of node.children) {
+         frontier.push(child);
+       }

@@ -2,7 +2,7 @@ Name: Angular DevTools for NativeScript
 Short Name: angular-devtools
 URL: https://github.com/angular/angular/tree/main/devtools
 Version: 0
-Revision: 9e9d8bdb4c21b034544149364d36485a253828d8
+Revision: 0ce6110471eedbda61a9401cb84d2504f8a9d24e
 Update Mechanism: Manual
 License: MIT
 License File: LICENSE
@@ -10,18 +10,17 @@ Security Critical: no
 Shipped: yes
 
 Description:
-The Angular DevTools UI and an app-side backend for NativeScript apps, built from the
-`devtools/projects/shell-nativescript` project of a NativeScript fork of angular/angular
-(branch `ns-devtools`, based on angular/angular 0ce6110471eedbda61a9401cb84d2504f8a9d24e). The panel in
+The Angular DevTools UI and an app-side backend for NativeScript apps. The panel in
 `front_end/panels/angular_devtools` shows `package/index.html` in an iframe and injects
 `package/ns-backend.js` into Angular apps that don't load it themselves.
 
-To update, in that fork:
-```bash
-bazelisk build //devtools/projects/shell-nativescript/src/ui:angular-devtools-ui
-bazelisk build --//devtools:debug=true //devtools/projects/shell-nativescript/src/backend:backend_bundle
-```
-Replace `package/` with `dist/bin/devtools/projects/shell-nativescript/src/ui/angular-devtools-ui`
-(without `*.map` files), copy `dist/bin/devtools/projects/shell-nativescript/src/backend/backend_bundle.js`
-to `package/ns-backend.js`, list the files in `BUILD.gn` and `config/gni/devtools_grd_files.gni`,
-and update `Revision` above.
+`package/` is built from angular/angular at `Revision`, with two local additions:
+- `shell-nativescript/`, added to that tree as `devtools/projects/shell-nativescript`: the
+  standalone UI host, and the backend's CDP transport and NativeScript view-tree support;
+- `patches/`, fixes to Angular DevTools itself that `Revision` doesn't have yet, each named
+  after its angular/angular pull request. Drop each one once `Revision` includes it.
+
+To update, change `Revision` (or edit `shell-nativescript/`) and run `./build.sh`, which needs
+git and bazelisk (or npx). It checks out angular/angular in `out/angular-devtools-src`, builds,
+and replaces `package/`. When the shipped files change, it lists them so that `BUILD.gn` and
+`config/gni/devtools_grd_files.gni` can be updated.

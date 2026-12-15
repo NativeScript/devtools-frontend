@@ -7,8 +7,9 @@ This is the NativeScript fork of the Chrome DevTools frontend, used by
 ### What the fork changes
 
 - NativeScript code lives in its own directories: `front_end/entrypoints/ns_app`,
-  `front_end/panels/angular_devtools`, `front_end/panels/native_leaks`, and the prebuilt
-  Angular DevTools in `front_end/third_party/angular-devtools` (see its `README.chromium`).
+  `front_end/panels/angular_devtools`, `front_end/panels/native_leaks`, and Angular DevTools in
+  `front_end/third_party/angular-devtools`: the build in `package/`, and its NativeScript shell and
+  `build.sh`, which builds it from upstream angular/angular (see its `README.chromium`).
   New files there carry `Copyright 2026 The NativeScript Authors`.
 - Edits to upstream files are kept small, and the generic ones are worth sending upstream:
   every one of them is a potential conflict at the next sync.

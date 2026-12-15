@@ -1,0 +1,83 @@
+load("//devtools/tools:defaults.bzl", "copy_to_directory", "esbuild", "ng_project", "sass_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+ng_project(
+    name = "ui",
+    srcs = [
+        "app.component.ts",
+        "app.config.ts",
+        "host-application-operations.ts",
+        "host-message-bus.ts",
+        "host-protocol.ts",
+        "main.ts",
+        "nativescript-application-environment.ts",
+    ],
+    deps = [
+        "//:node_modules/@angular/core",
+        "//:node_modules/@angular/platform-browser",
+        "//devtools/projects/ng-devtools",
+        "//devtools/projects/ng-devtools/src/lib/application-services:frame_manager",
+        "//devtools/projects/protocol",
+    ],
+)
+
+sass_binary(
+    name = "styles",
+    src = "styles.scss",
+    include_paths = ["external/_main/node_modules"],
+    sourcemap = False,
+    deps = ["//devtools/projects/ng-devtools/src/styles:global"],
+)
+
+esbuild(
+    name = "bundle",
+    srcs = [
+        "//devtools/tools/esbuild:esbuild_base",
+        "//devtools/tools/esbuild:esbuild_config_esm_prod",
+    ],
+    config = "//devtools/tools/esbuild:esbuild-esm-prod.config.mjs",
+    entry_points = [":main.ts"],
+    platform = "browser",
+    splitting = False,
+    target = "es2022",
+    deps = [
+        ":ui",
+        "//:node_modules/@angular/cdk",
+    ],
+)
+
+copy_to_directory(
+    name = "browser_specific_styles",
+    srcs = [
+        "//devtools/projects/ng-devtools/src/styles:chrome",
+        "//devtools/projects/ng-devtools/src/styles:firefox",
+    ],
+    out = "styles",
+    replace_prefixes = {
+        "devtools/projects/ng-devtools/src/styles": "",
+    },
+)
+
+copy_to_directory(
+    name = "devtools_assets",
+    srcs = ["//devtools/projects/ng-devtools/src/assets"],
+    out = "assets",
+    replace_prefixes = {
+        "devtools/projects/ng-devtools/src/assets": "",
+    },
+)
+
+# Static site: serve the directory from any path; every reference in it is relative.
+copy_to_directory(
+    name = "angular-devtools-ui",
+    srcs = [
+        ":browser_specific_styles",
+        ":bundle",
+        ":devtools_assets",
+        ":index.html",
+        ":styles",
+        "//third_party/fonts.google.com/material-symbols-outlined",
+    ],
+    hardlink = "off",
+)

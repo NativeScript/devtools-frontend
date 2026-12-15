@@ -1,0 +1,44 @@
+load("//devtools/tools:defaults.bzl", "esbuild", "ts_project")
+
+package(default_visibility = ["//visibility:public"])
+
+ts_project(
+    name = "backend",
+    srcs = [
+        "backend.ts",
+        "cdp-message-bus.ts",
+        "dom-shim.ts",
+        "ns-angular.ts",
+    ],
+    deps = [
+        "//devtools/projects/ng-devtools-backend",
+        "//devtools/projects/ng-devtools-backend/src/lib/shared:interfaces",
+        "//devtools/projects/protocol",
+    ],
+)
+
+ts_project(
+    name = "esbuild_config",
+    srcs = ["esbuild-backend.config.mts"],
+    deps = [
+        "//devtools/tools/esbuild:esbuild_base",
+    ],
+)
+
+esbuild(
+    name = "backend_bundle",
+    srcs = [
+        ":esbuild_config",
+        "//:node_modules/tslib",
+        "//devtools/tools/esbuild:esbuild_base",
+    ],
+    config = ":esbuild-backend.config.mjs",
+    entry_point = "backend.ts",
+    format = "iife",
+    platform = "neutral",
+    splitting = False,
+    target = "es2022",
+    deps = [
+        ":backend",
+    ],
+)

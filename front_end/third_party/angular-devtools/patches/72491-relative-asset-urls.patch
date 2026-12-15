@@ -1,0 +1,25 @@
+diff --git a/devtools/projects/ng-devtools/src/lib/shared/angie/angie.component.ts b/devtools/projects/ng-devtools/src/lib/shared/angie/angie.component.ts
+index cedd2e0b05..5ce43fb71d 100644
+--- a/devtools/projects/ng-devtools/src/lib/shared/angie/angie.component.ts
++++ b/devtools/projects/ng-devtools/src/lib/shared/angie/angie.component.ts
+@@ -38,6 +38,6 @@ export class AngieComponent {
+   protected readonly type = input.required<AngieType>();
+   protected readonly size = input.required<AngieSize>();
+ 
+-  protected readonly src = computed(() => `/assets/angie/angie-${this.type()}.svg`);
++  protected readonly src = computed(() => `assets/angie/angie-${this.type()}.svg`);
+   protected readonly sizePx = computed(() => PX_SIZE[this.size()]);
+ }
+diff --git a/devtools/projects/ng-devtools/src/lib/shared/icon/icon.component.ts b/devtools/projects/ng-devtools/src/lib/shared/icon/icon.component.ts
+index fe632392a1..ad2ffcf282 100644
+--- a/devtools/projects/ng-devtools/src/lib/shared/icon/icon.component.ts
++++ b/devtools/projects/ng-devtools/src/lib/shared/icon/icon.component.ts
+@@ -14,7 +14,7 @@ export type IconName = 'graph_downstream' | 'graph_upstream';
+   selector: 'ng-icon',
+   template: `
+     <svg class="svg">
+-      <use [attr.xlink:href]="'/assets/sprite.svg#' + name()"></use>
++      <use [attr.xlink:href]="'assets/sprite.svg#' + name()"></use>
+     </svg>
+   `,
+   styleUrl: './icon.component.scss',
