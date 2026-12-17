@@ -150,7 +150,8 @@ export class NativeLeaksPanel extends UI.Panel.Panel implements SDK.TargetManage
     if (!this.#target) {
       return {error: 'No app is attached.'};
     }
-    const response = await this.#target.runtimeAgent().invoke_evaluate({expression, returnByValue: true, silent: true});
+    const response = await this.#target.runtimeAgent().invoke_evaluate(
+        {expression, returnByValue: true, silent: true, includeCommandLineAPI: true});
     if (response.getError()) {
       return {error: response.getError()};
     }
