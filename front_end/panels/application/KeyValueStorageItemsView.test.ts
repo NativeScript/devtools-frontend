@@ -145,6 +145,79 @@ describe('KeyValueStorageItemsView', () => {
     assert.include(String(viewFunction.input.preview.contentElement.textContent), `${key}:newValue`);
   });
 
+  it('masks values until the selected one is shown', async () => {
+    const [{key, value}, other] = MOCK_ITEMS;
+    keyValueStorageItemsView.maskValues = true;
+    assert.isTrue(viewFunction.input.maskValues);
+    assert.isEmpty(viewFunction.input.revealedKeys);
+
+    createPreviewFunc.resetHistory();
+    viewFunction.input.onSelect({key, value});
+    await raf();
+    sinon.assert.notCalled(createPreviewFunc);
+    assert.include(viewFunction.input.preview.contentElement.textContent, 'Value hidden');
+
+    const createPreviewPromise = expectCreatePreviewCalled(key, value);
+    viewFunction.input.preview.element.querySelector('devtools-button')?.click();
+    await createPreviewPromise;
+    await raf();
+    assert.deepEqual([...viewFunction.input.revealedKeys], [key]);
+    assert.include(viewFunction.input.preview.contentElement.textContent, `${key}:${value}`);
+
+    createPreviewFunc.resetHistory();
+    viewFunction.input.onSelect(other);
+    await raf();
+    sinon.assert.notCalled(createPreviewFunc);
+    assert.include(viewFunction.input.preview.contentElement.textContent, 'Value hidden');
+  });
+
+  it('shows empty preview when a masked row is deselected', async () => {
+    keyValueStorageItemsView.maskValues = true;
+    viewFunction.input.onSelect(MOCK_ITEMS[0]);
+    await raf();
+    viewFunction.input.onSelect(null);
+    assert.include(viewFunction.input.preview.contentElement.textContent, 'No value selectedSelect a value to preview');
+  });
+
+  it('masks shown values again when masking is turned on again', async () => {
+    const {key, value} = MOCK_ITEMS[0];
+    keyValueStorageItemsView.maskValues = true;
+    viewFunction.input.onSelect({key, value});
+    const createPreviewPromise = expectCreatePreviewCalled(key, value);
+    viewFunction.input.preview.element.querySelector('devtools-button')?.click();
+    await createPreviewPromise;
+
+    keyValueStorageItemsView.maskValues = true;
+    await raf();
+    assert.isEmpty(viewFunction.input.revealedKeys);
+    assert.include(viewFunction.input.preview.contentElement.textContent, 'Value hidden');
+  });
+
+  it('shows the selected value when masking is turned off', async () => {
+    const {key, value} = MOCK_ITEMS[0];
+    keyValueStorageItemsView.maskValues = true;
+    viewFunction.input.onSelect({key, value});
+    await raf();
+
+    const createPreviewPromise = expectCreatePreviewCalled(key, value);
+    keyValueStorageItemsView.maskValues = false;
+    await createPreviewPromise;
+    await raf();
+    assert.isFalse(viewFunction.input.maskValues);
+    assert.include(viewFunction.input.preview.contentElement.textContent, `${key}:${value}`);
+  });
+
+  it('does not show a preview that finishes loading after masking is turned on', async () => {
+    const {key, value} = MOCK_ITEMS[0];
+    const createPreviewPromise = expectCreatePreviewCalled(key, value);
+    viewFunction.input.onSelect({key, value});
+    keyValueStorageItemsView.maskValues = true;
+    await createPreviewPromise;
+    await raf();
+    assert.include(viewFunction.input.preview.contentElement.textContent, 'Value hidden');
+    assert.notInclude(viewFunction.input.preview.contentElement.textContent, `${key}:${value}`);
+  });
+
   it('clicking Ask AI button calls onAiButtonClick', () => {
     const onAiButtonClickSpy = sinon.spy(keyValueStorageItemsView, 'onAiButtonClick');
 

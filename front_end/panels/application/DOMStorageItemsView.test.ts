@@ -5,9 +5,11 @@
 import {assert} from 'chai';
 import sinon from 'sinon';
 
+import * as Common from '../../core/common/common.js';
 import * as i18n from '../../core/i18n/i18n.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as AiAssistance from '../../models/ai_assistance/ai_assistance.js';
+import {raf, renderElementIntoDOM} from '../../testing/DOMHelpers.js';
 import {deinitializeGlobalVars, initializeGlobalVars, setupActionRegistry} from '../../testing/EnvironmentHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 
@@ -80,5 +82,48 @@ describe('DOMStorageItemsView', () => {
     domStorageItemsView['onAiButtonClick']({key: 'foo', value: 'value1'}, dummyEvent);
 
     sinon.assert.calledOnce(executeStub);
+  });
+
+  describe('Mask values', () => {
+    const maskValuesSetting = () =>
+        Common.Settings.Settings.instance().createSetting<boolean>('dom-storage-mask-values', false);
+
+    afterEach(() => {
+      maskValuesSetting().set(false);
+    });
+
+    function valueCell(view: Application.DOMStorageItemsView.DOMStorageItemsView): HTMLElement|null {
+      return view.contentElement.querySelector('devtools-data-grid tr[data-key="foo"] td:last-child');
+    }
+
+    it('adds a Mask values checkbox to the toolbar', async () => {
+      renderElementIntoDOM(domStorageItemsView);
+      await raf();
+      const checkboxes = [...domStorageItemsView.contentElement.querySelectorAll('devtools-checkbox')];
+      assert.deepEqual(checkboxes.map(checkbox => checkbox.getLabelText()), ['Mask values']);
+    });
+
+    it('masks values while the setting is on', async () => {
+      renderElementIntoDOM(domStorageItemsView);
+      await raf();
+      assert.strictEqual(valueCell(domStorageItemsView)?.textContent, 'value1');
+
+      maskValuesSetting().set(true);
+      await raf();
+      assert.isTrue(domStorageItemsView.maskValues);
+      assert.notInclude(valueCell(domStorageItemsView)?.textContent, 'value1');
+
+      maskValuesSetting().set(false);
+      await raf();
+      assert.isFalse(domStorageItemsView.maskValues);
+      assert.strictEqual(valueCell(domStorageItemsView)?.textContent, 'value1');
+    });
+
+    it('starts masked when the setting is on', () => {
+      maskValuesSetting().set(true);
+      const view = new Application.DOMStorageItemsView.DOMStorageItemsView(mockDOMStorage as unknown as
+                                                                           SDK.DOMStorageModel.DOMStorage);
+      assert.isTrue(view.maskValues);
+    });
   });
 });
