@@ -62,6 +62,14 @@ const UIStrings = {
    * @description Text of a context menu item to explain a storage item of a storage bucket with AI
    */
   explainItem: 'Explain this item',
+  /**
+   * @description Text of a checkbox in the toolbar of the DOM Storage Items view that hides the stored values
+   */
+  maskValues: 'Mask values',
+  /**
+   * @description Tooltip of the 'Mask values' checkbox in the toolbar of the DOM Storage Items view
+   */
+  maskValuesTooltip: 'Hide values until you choose to show them, for example while sharing your screen',
 } as const;
 const str_ = i18n.i18n.registerUIStrings('panels/application/DOMStorageItemsView.ts', UIStrings);
 const i18nString = i18n.i18n.getLocalizedString.bind(undefined, str_);
@@ -78,6 +86,14 @@ export class DOMStorageItemsView extends KeyValueStorageItemsView {
     if (domStorage.storageKey) {
       this.toolbar?.setStorageKey(domStorage.storageKey);
     }
+
+    const maskValuesSetting = Common.Settings.Settings.instance().createSetting('dom-storage-mask-values', false);
+    this.toolbar?.appendToolbarItem(new UI.Toolbar.ToolbarSettingCheckbox(
+        maskValuesSetting, i18nString(UIStrings.maskValuesTooltip), i18nString(UIStrings.maskValues)));
+    maskValuesSetting.addChangeListener(() => {
+      this.maskValues = maskValuesSetting.get();
+    });
+    this.maskValues = maskValuesSetting.get();
 
     this.showPreview(null, null);
 

@@ -74,6 +74,14 @@ const UIStrings = {
    * @description Text for the value of something
    */
   value: 'Value',
+  /**
+   * @description Text that shows in the Application Panel preview instead of a storage value that is masked
+   */
+  valueHidden: 'Value hidden',
+  /**
+   * @description Text of a button in the Application Panel preview that shows a masked storage value
+   */
+  showValue: 'Show value',
 } as const;
 const str_ = i18n.i18n.registerUIStrings('panels/application/KeyValueStorageItemsView.ts', UIStrings);
 const i18nString = i18n.i18n.getLocalizedString.bind(undefined, str_);
@@ -82,6 +90,8 @@ export interface ViewInput {
   items: Array<{key: string, value: string}>;
   selectedKey: string|null;
   editable: boolean;
+  maskValues: boolean;
+  revealedKeys: ReadonlySet<string>;
   preview: Widget;
   onSelect: (item: {key: string, value: string}|null) => void;
   onSort: (ascending: boolean) => void;
@@ -104,6 +114,7 @@ interface ViewOutput {
 }
 
 const MAX_VALUE_LENGTH = 4096;
+const MASKED_VALUE = '\u2022'.repeat(8);
 
 export type View = (input: ViewInput, output: ViewOutput, target: HTMLElement) => void;
 /**
@@ -123,6 +134,9 @@ export abstract class KeyValueStorageItemsView extends UI.Widget.VBox {
   readonly metadataView: ApplicationComponents.StorageMetadataView.StorageMetadataView;
   #jslog?: string;
   #classes?: string[];
+  #maskValues = false;
+  #revealedKeys = new Set<string>();
+  #maskedPreview: Widget|null = null;
 
   constructor(
       title: string,
@@ -187,7 +201,8 @@ export abstract class KeyValueStorageItemsView extends UI.Widget.VBox {
                               ></devtools-floating-button>
                             </span>
                           ` : nothing}${item.key}</td>
-                        <td>${item.value.substr(0, MAX_VALUE_LENGTH)}</td>
+                        <td>${input.maskValues && !input.revealedKeys.has(item.key) ? MASKED_VALUE :
+                              item.value.substr(0, MAX_VALUE_LENGTH)}</td>
                       </tr>`)}
                       <tr placeholder></tr>
                   </table>
@@ -235,6 +250,8 @@ export abstract class KeyValueStorageItemsView extends UI.Widget.VBox {
       items: this.#items,
       selectedKey: this.#selectedKey,
       editable: this.#editable,
+      maskValues: this.#maskValues,
+      revealedKeys: this.#revealedKeys,
       preview: this.#preview,
       jslog: this.#jslog,
       classes: this.#classes,
@@ -409,7 +426,7 @@ export abstract class KeyValueStorageItemsView extends UI.Widget.VBox {
   }
 
   showPreview(preview: Widget|null, value: string|null): void {
-    if (this.#preview && this.#previewValue === value) {
+    if (this.#preview && this.#preview !== this.#maskedPreview && this.#previewValue === value) {
       return;
     }
     if (this.#preview) {
@@ -426,15 +443,69 @@ export abstract class KeyValueStorageItemsView extends UI.Widget.VBox {
   async #previewEntry(entry: {key: string, value: string}|null): Promise<void> {
     if (entry?.value) {
       this.#selectedKey = entry.key;
+      if (this.#isMasked(entry.key)) {
+        this.#showMaskedPreview();
+        return;
+      }
       const preview = await this.createPreview(entry.key, entry.value);
-      // Selection could've changed while the preview was loaded
-      if (this.#selectedKey === entry.key) {
+      // Selection or masking could've changed while the preview was loaded
+      if (this.#selectedKey === entry.key && !this.#isMasked(entry.key)) {
         this.showPreview(preview, entry.value);
       }
     } else {
       this.#selectedKey = null;
       this.showPreview(null, null);
     }
+  }
+
+  #isMasked(key: string): boolean {
+    return this.#maskValues && !this.#revealedKeys.has(key);
+  }
+
+  #showMaskedPreview(): void {
+    if (!this.#maskedPreview) {
+      this.#maskedPreview = new EmptyWidget(i18nString(UIStrings.valueHidden));
+      this.#maskedPreview.element.appendChild(UI.UIUtils.createTextButton(
+          i18nString(UIStrings.showValue), () => this.#revealSelectedValue(), {jslogContext: 'show-value'}));
+    }
+    if (this.#preview === this.#maskedPreview) {
+      return;
+    }
+    this.#preview.detach();
+    this.#previewValue = null;
+    this.#preview = this.#maskedPreview;
+    this.performUpdate();
+  }
+
+  #previewSelectedEntry(): void {
+    const selectedItem = this.#items.find(item => item.key === this.#selectedKey);
+    if (selectedItem) {
+      void this.#previewEntry(selectedItem);
+    }
+  }
+
+  #revealSelectedValue(): void {
+    if (!this.#selectedKey) {
+      return;
+    }
+    this.#revealedKeys.add(this.#selectedKey);
+    this.performUpdate();
+    this.#previewSelectedEntry();
+  }
+
+  get maskValues(): boolean {
+    return this.#maskValues;
+  }
+
+  /**
+   * Masks values in the table and the preview until each one is shown from the preview.
+   * Setting it masks the shown values again.
+   */
+  set maskValues(maskValues: boolean) {
+    this.#maskValues = maskValues;
+    this.#revealedKeys.clear();
+    this.performUpdate();
+    this.#previewSelectedEntry();
   }
 
   protected set jslog(jslog: string|undefined) {
