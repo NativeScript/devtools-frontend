@@ -96,6 +96,46 @@ Common.Runnable.registerEarlyInitializationRunnable(() => ({
   },
 }));
 
+// The proxy follows the app's native log (logcat, os_log) for the Console; turning this off stops
+// that stream rather than hiding its lines. The Console settings pane shows it too.
+Common.Settings.registerSettingExtension({
+  category: Common.Settings.SettingCategory.CONSOLE,
+  storageType: Common.Settings.SettingStorageType.SYNCED,
+  title: i18n.i18n.lockedLazyString('Show native logs'),
+  settingName: 'ns-native-logs',
+  settingType: Common.Settings.SettingType.BOOLEAN,
+  defaultValue: true,
+  options: [
+    {value: true, title: i18n.i18n.lockedLazyString('Show native logs')},
+    {value: false, title: i18n.i18n.lockedLazyString('Hide native logs')},
+  ],
+});
+
+Common.Runnable.registerEarlyInitializationRunnable(() => ({
+  run: async () => {
+    const setting = Common.Settings.Settings.instance().moduleSetting<boolean>('ns-native-logs');
+    // Shells that predate the command answer it with an error, which is dropped here.
+    const send = (target: SDK.Target.Target, enabled: boolean): void => {
+      void target.router()?.connection.send(
+          'NativeScript.setNativeLogs' as ProtocolClient.CDPConnection.Command, {enabled} as never, undefined);
+    };
+    SDK.TargetManager.TargetManager.instance().observeTargets({
+      targetAdded: (target: SDK.Target.Target) => {
+        if (target.type() === SDK.Target.Type.TAB) {
+          send(target, setting.get());
+        }
+      },
+      targetRemoved: () => {},
+    });
+    setting.addChangeListener(() => {
+      const root = SDK.TargetManager.TargetManager.instance().rootTarget();
+      if (root?.type() === SDK.Target.Type.TAB) {
+        send(root, setting.get());
+      }
+    });
+  },
+}));
+
 // Browser entrypoints get the Page navigator from browser_debugger, which needs a main frame; this
 // one lists the app's scripts and, while native debugging is on, its native sources.
 UI.ViewManager.registerViewExtension({

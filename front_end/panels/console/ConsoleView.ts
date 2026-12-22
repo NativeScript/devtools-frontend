@@ -528,6 +528,16 @@ export class ConsoleView extends UI.Widget.VBox implements
             Settings.SettingUIRegistration.resolve(this.showCorsErrorsSetting.descriptor()).title,
             this.showCorsErrorsSetting, i18nString(UIStrings.showCorsErrorsInConsole)),
     );
+    // Registered only by the NativeScript entrypoint (ns_app).
+    const nativeLogsSetting =
+        Common.Settings.Settings.instance().moduleSettings.get('ns-native-logs') as Common.Settings.Setting<boolean>|
+        undefined;
+    if (nativeLogsSetting) {
+      settingsPane.append(SettingsUI.SettingsUI.createSettingCheckbox(
+          Settings.SettingUIRegistration.resolve(nativeLogsSetting.descriptor()).title, nativeLogsSetting,
+          i18n.i18n.lockedString(
+              'Stream the app\'s native log (logcat, os_log) into the Console. Has no effect when NativeScript DevTools runs with --no-native-logs or NS_DEVTOOLS_NATIVE_LOGS=0.')));
+    }
 
     if (!this.showSettingsPaneSetting.get()) {
       settingsPane.classList.add('hidden');
