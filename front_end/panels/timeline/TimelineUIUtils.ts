@@ -1142,9 +1142,15 @@ export class TimelineUIUtils {
           break;
         }
         const callFrame = profileCall.callFrame;
+        // resolvedURL is the authored URL when a source map resolved the frame, so the position
+        // has to come from the same resolved location, not from the generated script's call frame.
+        const uiLocation =
+            SourceMapsResolver.SourceMapsResolver.resolvedCodeLocationForEntry(profileCall)?.devtoolsLocation;
+        const lineNumber = uiLocation ? uiLocation.lineNumber : callFrame.lineNumber || 0;
+        const columnNumber = uiLocation ? uiLocation.columnNumber : callFrame.columnNumber;
         // Render the URL with its location content.
-        contentHelper.appendLocationRow(i18nString(UIStrings.source), resolvedURL, callFrame.lineNumber || 0,
-                                        callFrame.columnNumber, undefined, true);
+        contentHelper.appendLocationRow(i18nString(UIStrings.source), resolvedURL, lineNumber, columnNumber, undefined,
+                                        true);
         const originWithEntity = this.getOriginWithEntity(entityMapper, parsedTrace, profileCall);
         if (originWithEntity) {
           contentHelper.appendElementRow(i18nString(UIStrings.origin), originWithEntity);

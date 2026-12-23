@@ -2013,6 +2013,32 @@ describeWithEnvironment('TimelineUIUtils - mapping to authored function name whe
     assert.strictEqual(stackTraceData[0], 'someFunction @ main.js:6:10');
   });
 
+  it('shows the authored position of a profile call in the Source row', async function() {
+    const {script} = await loadBasicSourceMapExample(target);
+    const profileCall =
+        makeProfileCall('function', 10, 100, Trace.Types.Events.ProcessID(1), Trace.Types.Events.ThreadID(1));
+    profileCall.callFrame = {
+      columnNumber: 51,
+      functionName: 'minified',
+      lineNumber: 0,
+      scriptId: script.scriptId,
+      url: 'file://gen.js',
+    };
+    const parsedTrace = getBaseTraceHandlerData({
+      Samples: makeMockSamplesHandlerData([profileCall]),
+      Workers: {workerSessionIdEvents: [], workerIdByThread: new Map(), workerURLById: new Map()},
+      Renderer: makeMockRendererHandlerData([profileCall]),
+    });
+    Tracing.FreshRecording.Tracker.instance().registerFreshRecording(parsedTrace);
+    const resolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace);
+    await resolver.install();
+
+    const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(
+        parsedTrace, profileCall, new Components.Linkifier.Linkifier(), false, null);
+    const sourceRow = getRowDataForDetailsElement(details).find(row => row.title === 'Source');
+    assert.strictEqual(sourceRow?.value, 'gen.js.map/main.js:6:10');
+  });
+
   it('maps to the authored name and script of a function call', async function() {
     const {script} = await loadBasicSourceMapExample(target);
     const [lineNumber, columnNumber, ts, dur, pid, tid] =
