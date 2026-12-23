@@ -9,6 +9,7 @@ import * as Platform from '../../../../core/platform/platform.js';
 import * as SDK from '../../../../core/sdk/sdk.js';
 import type * as Protocol from '../../../../generated/protocol.js';
 import * as Bindings from '../../../../models/bindings/bindings.js';
+import type * as CPUProfile from '../../../../models/cpu_profile/cpu_profile.js';
 import * as Workspace from '../../../../models/workspace/workspace.js';
 import {
   createTarget,
@@ -61,6 +62,43 @@ describeWithEnvironment('LineLevelProfile', () => {
       assert.isDefined(lineData, 'Line data should be defined');
       const columnData = lineData.get(10);
       assert.strictEqual(columnData, 100);
+    });
+  });
+
+  describe('Performance', () => {
+    it('maps the profile again on update(), for source maps that attached after initialize()', async () => {
+      const {sut: placeholder} = setupMockedUISourceCode(urlString`file:///gen.js:sourcemap`);
+      const {sut: authored} = setupMockedUISourceCode(urlString`file:///main.ts`);
+      const target = createTarget();
+      const debuggerModel = target.model(SDK.DebuggerModel.DebuggerModel);
+      if (!debuggerModel) {
+        assert.fail('DebuggerModel not found');
+      }
+      const debuggerWorkspaceBinding =
+          sinon.createStubInstance(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding);
+      sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
+          .returns(debuggerWorkspaceBinding);
+      sinon.stub(debuggerModel, 'createRawLocationByURL')
+          .returns(new SDK.DebuggerModel.Location(debuggerModel, 'scriptId' as Protocol.Runtime.ScriptId, 4, 9));
+      debuggerWorkspaceBinding.rawLocationToUILocation.onFirstCall().resolves(
+          new Workspace.UISourceCode.UILocation(placeholder, 4, 9));
+      debuggerWorkspaceBinding.rawLocationToUILocation.resolves(new Workspace.UISourceCode.UILocation(authored, 1, 2));
+
+      const profile = {
+        lines: [0, 5],
+        columns: [0, 10],
+        samples: [1, 1],
+        timestamps: [0, 100],
+        nodeByIndex: () => ({scriptId: '0', url: 'file:///gen.js'}),
+      } as unknown as CPUProfile.CPUProfileDataModel.CPUProfileDataModel;
+      const performance = PerfUI.LineLevelProfile.Performance.instance({forceNew: true});
+      performance.initialize([profile], target);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      assert.isUndefined(authored.getDecorationData(Workspace.UISourceCode.DecoratorType.PERFORMANCE));
+
+      await performance.update();
+      const decorations = authored.getDecorationData(Workspace.UISourceCode.DecoratorType.PERFORMANCE);
+      assert.strictEqual(decorations?.get(2)?.get(3), 100);
     });
   });
 });

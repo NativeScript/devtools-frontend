@@ -2536,6 +2536,7 @@ export class TimelinePanel extends TimelinePanelBase implements Client, Timeline
     // entries.
     this.flameChart.getMainDataProvider().timelineData(true);
     this.flameChart.getMainFlameChart().update();
+    void PerfUI.LineLevelProfile.Performance.instance().update();
   }
 
   /**

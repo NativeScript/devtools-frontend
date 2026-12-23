@@ -126,6 +126,7 @@ devtools_ui_module("unittests") {
     "../../../../core/sdk:bundle",
     "../../../../generated",
     "../../../../models/bindings:bundle",
+    "../../../../models/cpu_profile:bundle",
     "../../../../models/trace:bundle",
     "../../../../models/workspace:bundle",
     "../../../../panels/timeline/extensions:bundle",

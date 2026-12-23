@@ -48,6 +48,14 @@ export class Performance {
     void this.helper.update();
   }
 
+  /**
+   * Maps the profile's locations again. Needed once a source map attaches after initialize():
+   * until then a location in its script maps to a placeholder UISourceCode that is removed later.
+   */
+  update(): Promise<void> {
+    return this.helper.update();
+  }
+
   private appendLegacyCPUProfile(
       profile: CPUProfile.CPUProfileDataModel.CPUProfileDataModel, target: SDK.Target.Target|null): void {
     const nodesToGo: CPUProfile.CPUProfileDataModel.CPUProfileNode[] = [profile.profileHead];
