@@ -16,6 +16,7 @@ devtools_ui_module("screencast") {
   sources = [
     "InputModel.ts",
     "ScreencastApp.ts",
+    "ScreencastRotation.ts",
     "ScreencastView.ts",
   ]
 
@@ -62,11 +63,17 @@ devtools_entrypoint("meta") {
 devtools_ui_module("unittests") {
   testonly = true
 
-  sources = [ "ScreencastApp.test.ts" ]
+  sources = [
+    "ScreencastApp.test.ts",
+    "ScreencastRotation.test.ts",
+    "ScreencastView.test.ts",
+  ]
 
   ts_deps = [
     ":bundle",
+    "../../core/common:bundle",
     "../../core/sdk:bundle",
+    "../../generated",
     "../../testing",
   ]
 }

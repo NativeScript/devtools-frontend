@@ -13,6 +13,15 @@ import * as UI from '../../ui/legacy/legacy.js';
 import {Directives, html, nothing, render} from '../../ui/lit/lit.js';
 
 import {InputModel} from './InputModel.js';
+import {
+  deviceKeyForTargetId,
+  rotatedSize,
+  type Rotation,
+  RotationStore,
+  rotationTransform,
+  TurnDirection,
+  turnRotation,
+} from './ScreencastRotation.js';
 import screencastViewStyles from './screencastView.css.js';
 
 const {ref, styleMap, classMap} = Directives;
@@ -54,6 +63,14 @@ const UIStrings = {
    * @description Accessible label for the mouse input button in the Screencast view.
    */
   mouseInput: 'Use mouse',
+  /**
+   * @description Tooltip and accessible label for the button that turns the Screencast preview 90 degrees counter-clockwise.
+   */
+  rotateLeft: 'Rotate left',
+  /**
+   * @description Tooltip and accessible label for the button that turns the Screencast preview 90 degrees clockwise.
+   */
+  rotateRight: 'Rotate right',
 } as const;
 const str_ = i18n.i18n.registerUIStrings('panels/screencast/ScreencastView.ts', UIStrings);
 const i18nString = i18n.i18n.getLocalizedString.bind(undefined, str_);
@@ -68,6 +85,8 @@ export interface CanvasRenderingInput {
   screenOffsetTop: number;
   screenZoom: number;
   imageZoom: number;
+  /** The frame is drawn turned by this; highlights and pointer positions are in the turned space. */
+  rotation: Rotation;
   highlightModel?: Protocol.DOM.BoxModel|null;
   highlightConfig?: Protocol.Overlay.HighlightConfig|null;
 }
@@ -75,6 +94,7 @@ export interface CanvasRenderingInput {
 export interface ViewInput extends CanvasRenderingInput {
   /** False for targets without a navigable main frame (e.g. NativeScript apps). */
   showNavigation: boolean;
+  showRotate: boolean;
   navigationUrl: string;
   canGoBack: boolean;
   canGoForward: boolean;
@@ -91,6 +111,7 @@ export interface ViewInput extends CanvasRenderingInput {
   onReloadClick: () => void;
   onUrlInputKeyUp: (event: KeyboardEvent) => void;
   onToggleTouch: (emulateTouch: boolean) => void;
+  onRotateClick: (direction: TurnDirection) => void;
   onCanvasMouseEvent: (event: MouseEvent) => void;
   onCanvasWheel: (event: WheelEvent) => void;
   onCanvasKeyEvent: (event: KeyboardEvent) => void;
@@ -183,6 +204,28 @@ export const DEFAULT_VIEW = (input: ViewInput, output: ViewOutput, target: HTMLE
          } as Buttons.Button.ButtonData}
         @click=${() => input.onToggleTouch(true)}></devtools-button>
       <div class="progress" style=${styleMap({width: `${(input.progressPercent ?? 0) * 100}%`})}></div>
+    </div>
+    ` : nothing}
+    ${input.showRotate ? html`
+    <div class="screencast-navigation">
+      <devtools-button
+        .data=${{
+            variant: Buttons.Button.Variant.TOOLBAR,
+            iconName: 'screen-rotation',
+            title: i18nString(UIStrings.rotateLeft),
+            accessibleLabel: i18nString(UIStrings.rotateLeft),
+            jslogContext: 'screencast-rotate-left',
+         } as Buttons.Button.ButtonData}
+        @click=${() => input.onRotateClick(TurnDirection.LEFT)}></devtools-button>
+      <devtools-button class="mirrored"
+        .data=${{
+            variant: Buttons.Button.Variant.TOOLBAR,
+            iconName: 'screen-rotation',
+            title: i18nString(UIStrings.rotateRight),
+            accessibleLabel: i18nString(UIStrings.rotateRight),
+            jslogContext: 'screencast-rotate-right',
+         } as Buttons.Button.ButtonData}
+        @click=${() => input.onRotateClick(TurnDirection.RIGHT)}></devtools-button>
     </div>
     ` : nothing}
     <div
@@ -287,9 +330,11 @@ function repaintScreencastCanvas(el: HTMLCanvasElement, input: CanvasRenderingIn
   }
 
   if (input.screencastImage) {
-    context.drawImage(input.screencastImage, 0, input.screenOffsetTop * input.screenZoom,
-                      input.screencastImage.naturalWidth * input.imageZoom,
-                      input.screencastImage.naturalHeight * input.imageZoom);
+    const width = input.screencastImage.naturalWidth * input.imageZoom;
+    const height = input.screencastImage.naturalHeight * input.imageZoom;
+    context.translate(0, input.screenOffsetTop * input.screenZoom);
+    context.transform(...rotationTransform(width, height, input.rotation));
+    context.drawImage(input.screencastImage, 0, 0, width, height);
   }
   context.restore();
 }
@@ -411,6 +456,9 @@ export class ScreencastView extends UI.Widget.Widget implements SDK.OverlayModel
   /** The target answered `Page.startScreencast` with an error. */
   onUnsupported?: () => void;
   private screencastOperationId?: number;
+  readonly #rotationStore: RotationStore;
+  readonly #deviceKey: string;
+  #lastFrameMetadata?: Protocol.Page.ScreencastFrameMetadata;
 
   #navigationUrlText = '';
   #canGoBack = false;
@@ -435,6 +483,8 @@ export class ScreencastView extends UI.Widget.Widget implements SDK.OverlayModel
     this.resourceTreeModel = screenCaptureModel.target().model(SDK.ResourceTreeModel.ResourceTreeModel);
     this.networkManager = screenCaptureModel.target().model(SDK.NetworkManager.NetworkManager);
     this.inputModel = screenCaptureModel.target().model(InputModel);
+    this.#rotationStore = new RotationStore();
+    this.#deviceKey = deviceKeyForTargetId(screenCaptureModel.target().id());
 
     this.setMinimumSize(150, 150);
 
@@ -470,6 +520,7 @@ export class ScreencastView extends UI.Widget.Widget implements SDK.OverlayModel
   override performUpdate(): void {
     const input: ViewInput = {
       showNavigation: Boolean(this.resourceTreeModel?.mainFrame),
+      showRotate: this.#canRotate(),
       navigationUrl: this.#navigationUrlText,
       canGoBack: this.#canGoBack,
       canGoForward: this.#canGoForward,
@@ -485,6 +536,7 @@ export class ScreencastView extends UI.Widget.Widget implements SDK.OverlayModel
       screenOffsetTop: this.screenOffsetTop,
       screenZoom: this.screenZoom,
       imageZoom: this.imageZoom,
+      rotation: this.#rotation(),
       highlightModel: this.model,
       highlightConfig: this.config,
       onBackClick: () => this.navigateToHistoryEntry(-1),
@@ -492,6 +544,7 @@ export class ScreencastView extends UI.Widget.Widget implements SDK.OverlayModel
       onReloadClick: () => this.navigateReload(),
       onUrlInputKeyUp: (e: KeyboardEvent) => this.navigationUrlKeyUp(e),
       onToggleTouch: (emulateTouch: boolean) => this.#toggleTouchEmulation(emulateTouch),
+      onRotateClick: (direction: TurnDirection) => this.#rotate(direction),
       onCanvasMouseEvent: (e: MouseEvent) => void this.handleMouseEvent(e),
       onCanvasWheel: (e: WheelEvent) => void this.handleWheelEvent(e),
       onCanvasKeyEvent: (e: KeyboardEvent) => this.handleKeyEvent(e),
@@ -531,11 +584,13 @@ export class ScreencastView extends UI.Widget.Widget implements SDK.OverlayModel
     this.isCasting = true;
 
     const maxImageDimension = 2048;
-    const dimensions = this.viewportDimensions();
-    if (dimensions.width < 0 || dimensions.height < 0) {
+    const viewport = this.viewportDimensions();
+    if (viewport.width < 0 || viewport.height < 0) {
       this.isCasting = false;
       return;
     }
+    // Frames arrive unturned, so they are asked to fit the viewport as it is once turned.
+    const dimensions = rotatedSize(viewport.width, viewport.height, this.#rotation());
     dimensions.width *= window.devicePixelRatio;
     dimensions.height *= window.devicePixelRatio;
     // Note: startScreencast width and height are expected to be integers so must be floored.
@@ -570,34 +625,63 @@ export class ScreencastView extends UI.Widget.Widget implements SDK.OverlayModel
       this.screenOffsetTop = metadata.offsetTop;
       this.scrollOffsetX = metadata.scrollOffsetX;
       this.scrollOffsetY = metadata.scrollOffsetY;
-
-      const deviceSizeRatio = metadata.deviceHeight / metadata.deviceWidth;
-      const dimensionsCSS = this.viewportDimensions();
-      if (dimensionsCSS.width <= 0 || dimensionsCSS.height <= 0) {
-        return;
-      }
-
-      this.imageZoom = Math.min(
-          dimensionsCSS.width / this.imageElement.naturalWidth,
-          dimensionsCSS.height / (this.imageElement.naturalWidth * deviceSizeRatio));
-      const bordersSize = BORDERS_SIZE;
-      if (this.imageZoom < 1.01 / window.devicePixelRatio) {
-        this.imageZoom = 1 / window.devicePixelRatio;
-      }
-      this.screenZoom = this.imageElement.naturalWidth * this.imageZoom / metadata.deviceWidth;
-      const newWidth = metadata.deviceWidth * this.screenZoom + bordersSize + 'px';
-      const newHeight = metadata.deviceHeight * this.screenZoom + bordersSize + 'px';
-      if (this.#viewportWidth !== newWidth || this.#viewportHeight !== newHeight || this.#isViewportHidden) {
-        this.#viewportWidth = newWidth;
-        this.#viewportHeight = newHeight;
-        this.#isViewportHidden = false;
-        this.requestUpdate();
-      }
-
-      const data = this.highlightNode ? {node: this.highlightNode} : {clear: true};
-      void this.updateHighlightInOverlayAndRepaint(data, this.highlightConfig);
+      this.#lastFrameMetadata = metadata;
+      this.#layOutFrame(metadata);
     };
     this.imageElement.src = 'data:image/jpg;base64,' + base64Data;
+  }
+
+  /**
+   * Sizes the viewport for the frame as drawn, turned by the rotation. Apps report box models and
+   * take hit tests in their interface orientation, so once the preview is upright the turned frame
+   * and those coordinates share one space and only the device size needs swapping.
+   */
+  #layOutFrame(metadata: Protocol.Page.ScreencastFrameMetadata): void {
+    const rotation = this.#rotation();
+    const device = rotatedSize(metadata.deviceWidth, metadata.deviceHeight, rotation);
+    const imageWidth = rotatedSize(this.imageElement.naturalWidth, this.imageElement.naturalHeight, rotation).width;
+    const deviceSizeRatio = device.height / device.width;
+    const dimensionsCSS = this.viewportDimensions();
+    if (dimensionsCSS.width <= 0 || dimensionsCSS.height <= 0) {
+      return;
+    }
+
+    this.imageZoom = Math.min(dimensionsCSS.width / imageWidth, dimensionsCSS.height / (imageWidth * deviceSizeRatio));
+    const bordersSize = BORDERS_SIZE;
+    if (this.imageZoom < 1.01 / window.devicePixelRatio) {
+      this.imageZoom = 1 / window.devicePixelRatio;
+    }
+    this.screenZoom = imageWidth * this.imageZoom / device.width;
+    const newWidth = device.width * this.screenZoom + bordersSize + 'px';
+    const newHeight = device.height * this.screenZoom + bordersSize + 'px';
+    if (this.#viewportWidth !== newWidth || this.#viewportHeight !== newHeight || this.#isViewportHidden) {
+      this.#viewportWidth = newWidth;
+      this.#viewportHeight = newHeight;
+      this.#isViewportHidden = false;
+      this.requestUpdate();
+    }
+
+    const data = this.highlightNode ? {node: this.highlightNode} : {clear: true};
+    void this.updateHighlightInOverlayAndRepaint(data, this.highlightConfig);
+  }
+
+  /** App screencasts capture a screen that keeps its native shape whatever the app's orientation. */
+  #canRotate(): boolean {
+    return this.#mirrorsOverlayOnDevice();
+  }
+
+  #rotation(): Rotation {
+    return this.#canRotate() ? this.#rotationStore.get(this.#deviceKey) : 0;
+  }
+
+  #rotate(direction: TurnDirection): void {
+    this.#rotationStore.set(this.#deviceKey, turnRotation(this.#rotation(), direction));
+    if (this.#lastFrameMetadata) {
+      this.#layOutFrame(this.#lastFrameMetadata);
+    }
+    this.requestUpdate();
+    // Restarts the cast so that frames are sized for the turned viewport.
+    this.onResize();
   }
 
   private isGlassPaneActive(): boolean {

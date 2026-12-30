@@ -26,6 +26,10 @@
     padding: var(--sys-size-2);
   }
 
+  .screencast-navigation devtools-button.mirrored {
+    transform: scaleX(-1);
+  }
+
   .screencast-navigation input {
     flex: 1;
     margin: var(--sys-size-2);
