@@ -759,6 +759,35 @@ describe('CompilerScriptMapping', () => {
                        }]]);
     });
 
+    it('keeps the V8 function name when the source map has no name for the function', async () => {
+      const target = backend.createTarget();
+      const compilerScriptMapping = new Bindings.CompilerScriptMapping.CompilerScriptMapping(
+          target.model(SDK.DebuggerModel.DebuggerModel)!, workspace, debuggerWorkspaceBinding);
+      // One unnamed mapping per line, as webpack emits for modules without an input source map.
+      const sourceMap = encodeSourceMap([
+        '0:0 => index.js:0:0',
+      ]);
+
+      const uiSourceCodePromise = waitForUISourceCodeAdded('http://example.com/index.js', target);
+      const script = await backend.addScript(
+          target, {url: 'http://example.com/bundle.js', content: 'this.f = function(){debugger;}'}, {
+            url: 'http://example.com/bundle.js.map',
+            content: sourceMap,
+          });
+
+      const translatedFrames:
+          Parameters<Bindings.CompilerScriptMapping.CompilerScriptMapping['translateRawFramesStep']>[1] = [];
+      assert.isTrue(await compilerScriptMapping.translateRawFramesStep(
+          [protocolCallFrame(`${script.sourceURL}:${script.scriptId}:f:0:20`)], translatedFrames));
+      assert.deepEqual(translatedFrames, [[{
+                         line: 0,
+                         column: 0,
+                         name: 'f',
+                         uiSourceCode: await uiSourceCodePromise,
+                         url: undefined,
+                       }]]);
+    });
+
     it('expands inlined frames and populates UISourceCode', async () => {
       const target = backend.createTarget();
       const compilerScriptMapping = new Bindings.CompilerScriptMapping.CompilerScriptMapping(
@@ -864,6 +893,59 @@ describe('CompilerScriptMapping', () => {
         'at inner (index.ts:1:7)',
         'at outer (index.ts:6:9)',
         'at <anonymous> (index.ts:10:5)',
+      ]);
+    });
+
+    it('gives the V8 function name only to the outermost of the expanded frames', async () => {
+      const target = backend.createTarget();
+      const compilerScriptMapping = new Bindings.CompilerScriptMapping.CompilerScriptMapping(
+          target.model(SDK.DebuggerModel.DebuggerModel)!, workspace, debuggerWorkspaceBinding);
+      //
+      //    orig. code                         gen. code
+      //             10        20                       10        20
+      //    012345678901234567890              01234567890123456789012345678
+      //
+      // 0: const inner = () => {              function f(){print('hello')}
+      // 1:   print('hello');
+      // 2: }
+      // 3:
+      // 4: const outer = () => {
+      // 5:   if (true) {
+      // 6:     inner();
+      // 7:   }
+      // 8: }
+
+      const builder = new ScopesCodec.ScopeInfoBuilder();
+      builder.startScope(0, 0, {kind: 'global', key: 'global'})
+          .startScope(0, 14, {kind: 'function', key: 'inner', isStackFrame: true})
+          .endScope(2, 1)
+          .startScope(4, 14, {kind: 'function', key: 'outer', isStackFrame: true})
+          .endScope(8, 1)
+          .endScope(9, 0);
+
+      builder.startRange(0, 0, {scopeKey: 'global'})
+          .startRange(0, 0, {scopeKey: 'outer', isStackFrame: true})
+          .startRange(0, 13, {scopeKey: 'inner', callSite: {sourceIndex: 0, line: 6, column: 9}})
+          .endRange(0, 27)
+          .endRange(0, 28)
+          .endRange(1, 0);
+
+      const sourceMap =
+          ScopesCodec.encode(builder.build(), encodeSourceMap(['0:18 => index.ts:1:7']) as ScopesCodec.SourceMapJson);
+      const script = await backend.addScript(
+          target, {url: 'http://example.com/index.js', content: 'function f(){print(\'hello\')}'}, {
+            url: 'http://example.com/index.js.map',
+            content: sourceMap as SDK.SourceMap.SourceMapV3,
+          });
+
+      const translatedFrames:
+          Parameters<Bindings.CompilerScriptMapping.CompilerScriptMapping['translateRawFramesStep']>[1] = [];
+      assert.isTrue(await compilerScriptMapping.translateRawFramesStep(
+          [protocolCallFrame(`${script.sourceURL}:${script.scriptId}:f:0:18`)], translatedFrames));
+
+      assert.deepEqual(translatedFrames[0].map(frame => [frame.name, frame.line, frame.column]), [
+        ['', 1, 7],
+        ['f', 6, 9],
       ]);
     });
   });

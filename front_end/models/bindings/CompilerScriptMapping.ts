@@ -360,6 +360,13 @@ export class CompilerScriptMapping implements DebuggerSourceMapping {
       const result: typeof translatedFrames[0] = [];
       translatedFrames.push(result);
 
+      // The last frame is the generated function V8 ran (the others are inlined into it), so
+      // V8's name for it beats having none when the source map doesn't provide one.
+      const outermostFrame = frames[frames.length - 1];
+      if (!outermostFrame.name && frame.functionName) {
+        outermostFrame.name = frame.functionName;
+      }
+
       const project = this.#sourceMapToProject.get(sourceMap);
       for (const frame of frames) {
         // Switch out url for UISourceCode where we have it.
